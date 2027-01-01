@@ -25,8 +25,12 @@ func writeRecord(t *testing.T, dir, name, number, title string) string {
 
 func TestCollisionsFailsOnSameNumberPair(t *testing.T) {
 	dir := t.TempDir()
-	caseFold := writeRecord(t, dir, "ADR-0027-keyword-matching-case-folding.md", "0024", "Keyword Matching Case Folding")
-	oidc := writeRecord(t, dir, "ADR-0027-optional-oidc-local-admin.md", "0024", "Optional OIDC With A Local Admin Login")
+	// The gate takes a record's number from its file name, so the file name is
+	// the claim that matters: ADR-0027-* mirrors the real record it stands in
+	// for. The H1 below repeats the number to match the repo's own record shape,
+	// but only the title is read out of the body.
+	caseFold := writeRecord(t, dir, "ADR-0027-keyword-matching-case-folding.md", "0027", "Keyword Matching Case Folding")
+	oidc := writeRecord(t, dir, "ADR-0027-optional-oidc-local-admin.md", "0027", "Optional OIDC With A Local Admin Login")
 
 	claims, err := Scan(dir)
 	if err != nil {
@@ -38,8 +42,8 @@ func TestCollisionsFailsOnSameNumberPair(t *testing.T) {
 	}
 
 	collision := got[0]
-	if collision.Number != "24" {
-		t.Errorf("collision number = %q, want %q (leading zeros are not identity)", collision.Number, "24")
+	if collision.Number != "27" {
+		t.Errorf("collision number = %q, want %q (leading zeros are not identity)", collision.Number, "27")
 	}
 	if !collision.TitlesDiffer() {
 		t.Error("two records under one number with different titles must report different decisions")
@@ -95,7 +99,7 @@ func TestScanIgnoresNamesThatClaimNothing(t *testing.T) {
 		t.Error("an unnumbered file must claim nothing")
 	}
 	// A lower-case name and an unpadded number are still records, and they
-	// claim the same number as ADR-0027 would.
+	// claim the same number as ADR-0024 would.
 	for _, name := range []string{"adr-0024-example.md", "ADR-24-late.md"} {
 		claim, ok := byPath[name]
 		if !ok {
