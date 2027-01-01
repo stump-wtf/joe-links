@@ -1,4 +1,4 @@
-.PHONY: build check lint fmt vet tidy-check test run migrate css clean tidy swagger dev dev-stop docker-build docker-up docker-down ext-safari
+.PHONY: build check lint fmt vet tidy-check adr-check adr-vs-base test run migrate css clean tidy swagger dev dev-stop docker-build docker-up docker-down ext-safari
 
 BINARY := joe-links
 
@@ -9,7 +9,7 @@ build: css
 check: lint test
 
 # Static checks only (the uniform `make lint` entry point).
-lint: fmt vet tidy-check
+lint: fmt vet tidy-check adr-check
 
 fmt:
 	@unformatted=$$(gofmt -l $$(git ls-files '*.go')); \
@@ -24,6 +24,22 @@ tidy-check:
 	@go mod tidy -diff || { \
 		echo "go.mod/go.sum are not tidy — run 'make tidy' and commit the result"; exit 1; \
 	}
+
+# Fail when one ADR number is claimed by two records: two lanes cutting
+# branches off a moving main can each take the same "next free" number, and
+# the merge never notices. Governing: ADR-0025, issue #345.
+adr-check:
+	@go run ./cmd/adr-check
+
+# The same rule across two branches. A number main already claims with a record
+# this branch was cut before cannot be seen from the branch's own tree, so this
+# checks the set a merge would leave behind. It is its own target rather than part of
+# `lint`, because it needs a fetched base and `make lint` has to keep working
+# offline; CI runs it on every pull request. Point it elsewhere with
+# `make adr-vs-base BASE=refs/remotes/origin/main`. Governing: ADR-0026.
+BASE ?= origin/main
+adr-vs-base:
+	@go run ./cmd/adr-check -base "$(BASE)"
 
 test:
 	go test ./...

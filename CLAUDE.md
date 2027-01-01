@@ -17,7 +17,7 @@ Go + HTMX + DaisyUI/Tailwind. Single binary.
 - **Frontend**: HTMX + DaisyUI + Tailwind CSS
 - **Templates**: `html/template` with `go:embed`
 - **Database**: `sqlx` + `goose` migrations, drivers: `sqlite3` / `mysql` / `postgres`
-- **Auth**: `coreos/go-oidc` + `golang.org/x/oauth2` + `alexedwards/scs` sessions
+- **Auth**: `coreos/go-oidc` + `golang.org/x/oauth2` + `alexedwards/scs` sessions; with no OIDC provider configured, one local admin account instead (PBKDF2 via stdlib `crypto/pbkdf2` — ADR-0024)
 
 ## Environment Variables (all `JOE_` prefixed)
 
@@ -31,6 +31,8 @@ Go + HTMX + DaisyUI/Tailwind. Single binary.
 | `JOE_OIDC_CLIENT_SECRET` | — | OAuth2 client secret |
 | `JOE_OIDC_REDIRECT_URL` | — | Callback URL (e.g. `https://joe.example.com/auth/callback`) |
 | `JOE_ADMIN_EMAIL` | — | Email granted `admin` role on any login (grant-only; never demotes) |
+| `JOE_ADMIN_USERNAME` | `admin` | Local mode: the single local admin username; only read when no `JOE_OIDC_*` is set (ADR-0024) |
+| `JOE_ADMIN_PASSWORD` | — | Local mode: password for that account, min 12 chars, hashed with PBKDF2-HMAC-SHA256 at startup; refused beside any `JOE_OIDC_*` (ADR-0024) |
 | `JOE_OIDC_ADMIN_GROUPS` | — | Comma-separated OIDC group names that grant the `admin` role |
 | `JOE_OIDC_GROUPS_CLAIM` | `groups` | OIDC claim name containing the user's groups |
 | `JOE_SHORT_KEYWORD` | *(hostname first label)* | Override the short-link prefix shown in the UI (e.g. `go`); defaults to the first DNS label of the server hostname |
@@ -60,6 +62,29 @@ Go + HTMX + DaisyUI/Tailwind. Single binary.
 ```bash
 joe-links serve    # run migrations + start HTTP server
 joe-links migrate  # run migrations and exit
+```
+
+## Requesting Review (Gitea)
+
+The canonical copy of this repo is `stump.wtf/joe-links` on https://gitea.stump.rocks
+(Gitea API 28.x). Review requests are routed as:
+
+```
+POST /api/v1/repos/{owner}/{repo}/pulls/{index}/requested_reviewers
+Content-Type: application/json
+
+{"reviewers":["joestump"]}
+```
+
+Do **not** use `POST .../pulls/{index}/reviewers?reviewers=<name>`: that path is not a
+route on this build, so it answers 405 with an empty body — and `tea api` exits 0 for any
+HTTP status, so the request looks like it worked while no reviewer was attached (#336).
+`tea pulls create` has no reviewers flag either. Use the helper, which posts the form
+above and then re-reads the pull request and fails if the reviewer is missing:
+
+```bash
+scripts/gitea-request-review.sh stump.wtf/joe-links 336 joestump
+scripts/gitea-request-review.sh --dry-run stump.wtf/joe-links 336 joestump   # show the request
 ```
 
 ## Release Process
