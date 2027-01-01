@@ -57,6 +57,38 @@ func TestCollisionsFailsOnSameNumberPair(t *testing.T) {
 	}
 }
 
+// TestCollisionNumbersFromFileName pins the file name as the number a record
+// claims, which is the shape that let #351 slip through: a rename moved the
+// file names and left the bodies behind, and nothing complained because only
+// the names reach the gate.
+func TestCollisionNumbersFromFileName(t *testing.T) {
+	dir := t.TempDir()
+	// Two records whose bodies disagree about their number, under names that
+	// match. If the gate ever read the number from the H1 instead, these would
+	// be two distinct claims and the collision would vanish.
+	morning := writeRecord(t, dir, "ADR-0042-one-decision.md", "0024", "One Decision")
+	afternoon := writeRecord(t, dir, "ADR-0042-another-decision.md", "0099", "Another Decision")
+
+	claims, err := Scan(dir)
+	if err != nil {
+		t.Fatalf("scanning %s: %v", dir, err)
+	}
+	got := Collisions(claims)
+	if len(got) != 1 {
+		t.Fatalf("one file name is one claim whatever the bodies say, got %d: %+v", len(got), got)
+	}
+	if got[0].Number != "42" {
+		t.Errorf("collision number = %q, want %q (the number comes from the file name)", got[0].Number, "42")
+	}
+
+	message := got[0].Message()
+	for _, want := range []string{morning, afternoon} {
+		if !strings.Contains(message, want) {
+			t.Errorf("message must name %s, got: %s", want, message)
+		}
+	}
+}
+
 func TestCollisionsPassesOnCleanSet(t *testing.T) {
 	dir := t.TempDir()
 	writeRecord(t, dir, "ADR-0001-technology-stack.md", "0001", "Technology Stack")
