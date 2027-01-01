@@ -6,6 +6,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -101,6 +102,28 @@ func TestRunAgainstBaseReadsACommittedRecordFromTheSideThatHoldsIt(t *testing.T)
 	}
 	if strings.Contains(out.String(), caseFoldRecord+" (on main)") {
 		t.Errorf("a record the branch committed must not be reported as living on main, got:\n%s", out.String())
+	}
+}
+
+// failingWriter refuses every write, as a closed stdout or an unwritable pipe
+// would; a gate that cannot report a collision must not read as passing.
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
+
+func TestRunFailsWhenTheCollisionReportCannotBeWritten(t *testing.T) {
+	repo := newADRRepo(t)
+	commitRecord(t, repo, "feature", caseFoldRecord, "0002", "Keyword Matching Case Folding")
+	commitRecord(t, repo, "main", oidcRecord, "0002", "Optional OIDC With A Local Admin Login")
+	checkout(t, repo, "feature")
+
+	t.Chdir(repo)
+	err := runOn(failingWriter{}, "docs/adrs", "main")
+	if err == nil {
+		t.Fatal("a collision report that could not be written must fail the gate")
+	}
+	if !strings.Contains(err.Error(), "write failed") {
+		t.Errorf("error should carry the write failure, got: %v", err)
 	}
 }
 

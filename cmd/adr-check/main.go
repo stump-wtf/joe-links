@@ -59,7 +59,11 @@ func runOn(out io.Writer, list, base string) error {
 
 	collisions := adrguard.Collisions(claims)
 	for _, collision := range collisions {
-		fmt.Fprintln(out, collision.Message())
+		// A failed write means the report the gate exists to print never
+		// reached the developer or the CI log, so it must not read as a pass.
+		if _, err := fmt.Fprintln(out, collision.Message()); err != nil {
+			return fmt.Errorf("reporting collision: %w", err)
+		}
 	}
 	if len(collisions) > 0 {
 		if base != "" {

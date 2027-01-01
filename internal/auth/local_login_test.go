@@ -171,7 +171,7 @@ func TestLocalLogin_BlocksGuessingAfterMaxFailures(t *testing.T) {
 	var last *http.Response
 	for i := 0; i < maxLoginAttempts; i++ {
 		last = postLogin(t, srv.URL+"/auth/login", form, nil)
-		last.Body.Close()
+		_ = last.Body.Close()
 	}
 	if last.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("status after %d failures = %d, want 401", maxLoginAttempts, last.StatusCode)
@@ -181,7 +181,7 @@ func TestLocalLogin_BlocksGuessingAfterMaxFailures(t *testing.T) {
 		"username": {"admin"},
 		"password": {testAdminPassword},
 	}, nil)
-	defer blocked.Body.Close()
+	defer func() { _ = blocked.Body.Close() }()
 	if blocked.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, want 429 once the failure budget is spent", blocked.StatusCode)
 	}
@@ -203,7 +203,7 @@ func TestLocalLogin_OIDCModeRefusesPasswordSignIn(t *testing.T) {
 	defer srv.Close()
 
 	resp := postLogin(t, srv.URL+"/auth/login", url.Values{"username": {"admin"}, "password": {"x"}}, nil)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want 405: OIDC mode must not answer a password form", resp.StatusCode)
 	}
@@ -219,7 +219,7 @@ func TestLocalLogin_RedirectIsAlwaysLocal(t *testing.T) {
 		"password":   {testAdminPassword},
 		"return_url": {"https://evil.example.com/steal"},
 	}, nil)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if got := resp.Header.Get("Location"); got != "/dashboard" {
 		t.Errorf("Location = %q, want the safe default /dashboard", got)
